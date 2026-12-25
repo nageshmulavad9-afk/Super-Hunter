@@ -27,20 +27,33 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      - name: Install Dependencies & Sync Capacitor
+      - name: Locate Project & Build Debug APK
+        id: build
         run: |
-          npm install
-          npm run build
+          set -e
+          PKG=$(find . -maxdepth 4 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
+          if [ -z "$PKG" ]; then
+            echo "ERROR: package.json not found! Make sure you unzipped and uploaded all files from super-hunter-final.zip."
+            find . -maxdepth 3 -not -path "*/.git/*"
+            exit 1
+          fi
+          APP_DIR="$(dirname "$PKG")"
+          echo "Found project in: $APP_DIR"
+          cd "$APP_DIR"
+          npm install --no-audit --no-fund
+          mkdir -p www
+          cp index.html www/index.html
+          if [ -f assets/icon-512.png ]; then cp assets/icon-512.png www/icon-512.png; fi
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
-
-      - name: Build Debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          echo "apk_path=$APP_DIR/android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: super-hunter-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.build.outputs.apk_path }}
           
