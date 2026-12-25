@@ -27,18 +27,27 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      - name: Locate Project & Build Debug APK
+      - name: Unzip & Build Debug APK
         id: build
         run: |
           set -e
-          PKG=$(find . -maxdepth 4 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
+          rm -rf build_src
+          mkdir -p build_src
+          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Unzipping $ZIP_FILE..."
+            unzip -o "$ZIP_FILE" -d build_src
+            SEARCH_ROOT="build_src"
+          else
+            SEARCH_ROOT="."
+          fi
+          PKG=$(find "$SEARCH_ROOT" -maxdepth 4 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG" ]; then
-            echo "ERROR: package.json not found! Make sure you unzipped and uploaded all files from super-hunter-final.zip."
-            find . -maxdepth 3 -not -path "*/.git/*"
+            echo "ERROR: package.json not found!"
             exit 1
           fi
           APP_DIR="$(dirname "$PKG")"
-          echo "Found project in: $APP_DIR"
+          echo "Building from: $APP_DIR"
           cd "$APP_DIR"
           npm install --no-audit --no-fund
           mkdir -p www
